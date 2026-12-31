@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-cd "$(dirname "$0")"
-mvn -q -pl protocol,server -am test-compile
-exec java -cp "protocol/target/classes:server/target/classes" github.snomfish.game.server.Server
+
+mvn -q validate
+mvn -q test-compile
+
+mvn -q compile exec:java -Dexec.mainClass="github.snomfish.server.Server"
