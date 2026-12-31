@@ -2,7 +2,4 @@
 
 set -euo pipefail
 
-mvn -q validate
-mvn -q test-compile
-
-mvn -q compile exec:java -Dexec.mainClass="github.snomfish.server.Server"
+mvn -q compile exec:java -Dexec.mainClass="github.snomfish.ServerMain"
