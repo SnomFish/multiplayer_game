@@ -9,7 +9,11 @@ import java.net.SocketException;
 
 import github.snomfish.log.Logger;
 import github.snomfish.protocol.packet.Packet;
-import github.snomfish.protocol.packet.common.MessagePacket;
+import github.snomfish.protocol.packet.PacketId;
+import github.snomfish.protocol.packet.common.MessageToClientPacket;
+import github.snomfish.protocol.packet.common.MessageToServerPacket;
+import github.snomfish.protocol.packet.common.StatusPacket;
+import github.snomfish.protocol.packet.toClient.NameChangePacket;
 
 public class ClientSession {
 
@@ -24,6 +28,8 @@ public class ClientSession {
 
 	private ObjectOutputStream out;
 	private ObjectInputStream in;
+
+	private String name;
 	
 
 	public ClientSession(
@@ -37,11 +43,12 @@ public class ClientSession {
 		this.socket = socket;
 		this.logger = logger;
 		this.isRunning = false;
+		this.name = "client_" + id;
 	}
 
 
 	public void log(String message) {
-		this.logger.log("client session", message);
+		this.logger.log("client " + id + " session", message);
 	}
 
 
@@ -73,7 +80,7 @@ public class ClientSession {
 				}
 
 				switch (packet) {
-					case MessagePacket p -> handleMessagePacket(p);
+					case MessageToServerPacket p -> handleMessagePacket(p);
 					default              -> System.err.println("Unhandled packet: " + packet.getClass().getName());
 				}
 
@@ -93,13 +100,14 @@ public class ClientSession {
 		close();
 	}
 
-	public synchronized void sendToServer(Packet packet) {
+	public synchronized void sendToClient(Packet packet) {
 		if (!isRunning || out == null || packet == null) return;
 		
 		try { 
 			out.writeObject(packet); 
 			out.flush();
 			out.reset();
+			log("sent " + packet.name() + " packet to client");
 		} catch (IOException e)  {
 			e.printStackTrace();
 			close();
@@ -129,8 +137,16 @@ public class ClientSession {
 	}
 
 
-	public void handleMessagePacket(MessagePacket packet) {
-		String message = packet.message();
-		log("received message: \"" + message + "\"");
+	public void handleMessagePacket(MessageToServerPacket toServerPacket) {
+		String message = toServerPacket.message();
+		MessageToClientPacket toClientPacket = new MessageToClientPacket(name, message);
+		log("received and broadcasting message: \"" + message + "\"");
+		server.broadcast(toClientPacket);
+	}
+	public void handleNameChangePacket(NameChangePacket packet) {
+		String newName = packet.newName();
+		//santitize
+		this.name = newName;
+		sendToClient(new StatusPacket(PacketId.NAME_CHANGE, 0, "name changed successfully"));
 	}
 }

@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import github.snomfish.log.Logger;
+import github.snomfish.protocol.packet.Packet;
 
 public class Server {
 
@@ -46,6 +47,8 @@ public class Server {
 		this.isRunning = true;
 		this.serverThread = new Thread(this::serverLoop, "server-loop");
 		this.serverThread.start();
+
+		log("started server");
 	}
 
 
@@ -60,6 +63,12 @@ public class Server {
 				if (!isRunning) break; // stops stack traces caused when the loop shutdowns
 				e.printStackTrace();
 			}
+		}
+	}
+
+	public void broadcast(Packet packet) {
+		for (ClientSession client : clients.values()) {
+			client.sendToClient(packet);
 		}
 	}
 

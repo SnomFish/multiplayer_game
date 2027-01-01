@@ -9,7 +9,10 @@ import java.net.SocketException;
 
 import github.snomfish.log.Logger;
 import github.snomfish.protocol.packet.Packet;
-import github.snomfish.protocol.packet.common.MessagePacket;
+import github.snomfish.protocol.packet.PacketId;
+import github.snomfish.protocol.packet.common.MessageToClientPacket;
+import github.snomfish.protocol.packet.common.MessageToServerPacket;
+import github.snomfish.protocol.packet.common.StatusPacket;
 
 public class Client {
 
@@ -24,7 +27,7 @@ public class Client {
 
 
     public Client() {
-		this.logger = new Logger();
+		this.logger = new Logger(false);
 		this.isRunning = false;
 	}
 
@@ -32,6 +35,9 @@ public class Client {
 
 	public void log(String message) {
 		this.logger.log("client", message);
+	}
+	public void logWarning(String message) {
+		this.logger.logWarning("client", message);
 	}
 
 
@@ -55,6 +61,8 @@ public class Client {
 
 		this.clientThread = new Thread(this::clientLoop, "clinet-loop");
 		this.clientThread.start();
+
+		log("started server");
 	}
 
 
@@ -68,7 +76,8 @@ public class Client {
 				}
 
 				switch (packet) {
-					case MessagePacket p -> handleMessagePacket(p);
+					case MessageToClientPacket p -> handleMessagePacket(p);
+					case StatusPacket p -> handleStatusPacket(p);
 					default              -> System.err.println("Unhandled packet: " + packet.getClass().getName());
 				}
 
@@ -96,6 +105,7 @@ public class Client {
 			out.writeObject(packet); 
 			out.flush();
 			out.reset();
+			log("sent " + packet.name() + " packet to server");
 		} catch (IOException e)  {
 			e.printStackTrace();
 		}
@@ -114,8 +124,31 @@ public class Client {
     }
 
 
-	public void handleMessagePacket(MessagePacket packet) {
+	public void sendMessage(String message) {
+		MessageToServerPacket packet = new MessageToServerPacket(message);
+		sendToServer(packet);
+	}
+	public void handleMessagePacket(MessageToClientPacket packet) {
+		String senderName = packet.senderName();
 		String message = packet.message();
-		log("received message: \"" + message + "\"");
+		// this should not be a part of logs
+		System.out.println(senderName + ": " + message);
+	}
+
+
+	public void handleStatusPacket(StatusPacket statusPacket) {
+		PacketId packetId = statusPacket.packetId();
+		switch (packetId) {
+			case NAME_CHANGE	 -> handleStatus_NameChangePacket(statusPacket);
+			default              -> logWarning("Unhandled status: " + packetId);
+		}
+	}
+	public void handleStatus_NameChangePacket(StatusPacket packet) {
+		int status = packet.status();
+		switch (status) {
+			case 0				-> log("successful name change");
+			case 1				-> log("unsuccessful name chang");
+			default				-> logWarning("unhandled status for name change: " + status);
+		}
 	}
 }
