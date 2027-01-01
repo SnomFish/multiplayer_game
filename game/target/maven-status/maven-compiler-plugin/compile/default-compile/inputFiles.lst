@@ -1,6 +1,9 @@
 /home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/ClientMain.java
-/home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/protocol/packets/common/Message.java
+/home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/log/Log.java
+/home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/protocol/packet/Packet.java
 /home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/client/Client.java
 /home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/server/Server.java
 /home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/ServerMain.java
 /home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/server/ClientSession.java
+/home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/protocol/packet/common/MessagePacket.java
+/home/arthur/Documents/multiplayer_game/game/src/main/java/github/snomfish/log/Logger.java

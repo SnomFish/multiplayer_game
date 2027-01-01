@@ -1,21 +1,24 @@
 package github.snomfish.server;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import github.snomfish.log.Logger;
+
 public class Server {
 
 
 	private final int PORT;
-    private volatile boolean isRunning;
-
+	private final Logger logger;
 	private ServerSocket serverSocket;
-	private Thread acceptThread;
-    private Thread gameThread;
+
+    private volatile boolean isRunning;
+	private Thread serverThread;
 
 	private final AtomicInteger nextClientId;
 	private final Map<Integer, ClientSession> clients;
@@ -23,6 +26,8 @@ public class Server {
     
 	public Server(int PORT) {
 		this.PORT = PORT;
+		this.logger = new Logger();
+
 		this.isRunning = false;
 
 		this.nextClientId = new AtomicInteger(0);
@@ -30,82 +35,77 @@ public class Server {
 	}
 
 
+	// starts the server
 	public void init() {
-		if (isRunning) return;
-
 		try {
-            serverSocket = new ServerSocket(PORT);
+			this.serverSocket = new ServerSocket(this.PORT);
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to bind port " + this.PORT, e);
+		}
 
-            isRunning = true;
-			acceptThread = new Thread(this::acceptLoop, "accept-loop");
-            gameThread = new Thread(this::gameLoop, "game-loop");
-			acceptThread.start();
-			gameThread.start();
-
-        } catch (Exception e) {
-            if (isRunning) {
-                e.printStackTrace();
-            }
-        }
+		this.isRunning = true;
+		this.serverThread = new Thread(this::serverLoop, "server-loop");
+		this.serverThread.start();
 	}
 
-	
-	private void acceptLoop() {
-		System.out.println("accepting client connections");
+
+	public void serverLoop() {
 		while (isRunning) {
 			try {
 				Socket clientSocket = serverSocket.accept();
 				addClient(clientSocket);
-			
-			} 
-			catch (Exception e) {
+
+
+			} catch (IOException e) {
+				if (!isRunning) break; // stops stack traces caused when the loop shutdowns
 				e.printStackTrace();
 			}
 		}
 	}
-	private void gameLoop() {
-		while (isRunning) {
 
+
+
+	public void log(String message) {
+		this.logger.log("server", message);
+	}
+
+
+
+
+	public void addClient(Socket socket) {
+		int id = nextClientId.getAndIncrement();
+		ClientSession client = new ClientSession(id, this, socket, logger);
+		clients.put(id, client);
+		log("Client " + id + " connected");
+		client.init();
+	}
+
+	// called by client.close() and removes that client from the Map<>
+	public void removeClient(int id) {
+		ClientSession removed = clients.remove(id);
+		if (removed != null) {
+			log("Client " + id + " disconnected");
 		}
 	}
+
+	// calls close on a specific client
+	public void closeClient(int id) {
+		ClientSession session = clients.get(id);
+		if (session != null) {
+			session.close();
+		}
+	}
+
+
 
 
 	public void shutdown() {
-		System.out.println("shutting down server");
-		isRunning = false;
+		if (!this.isRunning) return;
+		this.isRunning = false;
 
-        if (serverSocket != null && !serverSocket.isClosed()) {
-            try {
-                serverSocket.close(); // unblocks acceptLoop()
-            } catch (IOException ignored) {
-            }
-        }
+		try { if (serverSocket != null) { serverSocket.close(); }} catch (IOException ignored) {}
 
-        for (Integer id : clients.keySet()) {
-            removeClient(id);
-        }
-	}
-
-
-	public int addClient(Socket socket) {
-		int id = nextClientId.getAndIncrement();
-		ClientSession client = new ClientSession(socket);
-        clients.put(id, client);
-		System.out.println("client [" + id + "] connected");
-		client.init();
-        return id;
-	}
-
-
-	public void removeClient(Integer clientId) {
-		ClientSession client = clients.remove(clientId);
-		Socket socket = client.socket();
-		System.out.println("client [" + clientId + "] connected");
-		if (socket != null) {
-			try {
-				socket.close();
-			} catch (Exception ignored) {
-			}
-		}
+		clients.values().stream().toList().forEach(ClientSession::close);
+		clients.clear();
 	}
 }
